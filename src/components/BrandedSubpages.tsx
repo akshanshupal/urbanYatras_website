@@ -5,7 +5,7 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Building2, School, Landmark, QrCode, PhoneCall, Mail, MapPin,
@@ -17,7 +17,60 @@ interface SubpageProps {
   currentView: "about" | "contact" | "payment" | "terms" | "refund";
 }
 
+type BankDetails = {
+  accountName: string;
+  bankName: string;
+  accountNumber: string;
+  ifsc: string;
+  branch: string;
+  upi: string;
+  qrCodeUrl: string;
+};
+
+const fallbackBankDetails: BankDetails = {
+  accountName: siteConfig.bank.accountName,
+  bankName: "SBI Bank",
+  accountNumber: siteConfig.bank.accountNumber,
+  ifsc: siteConfig.bank.ifsc,
+  branch: siteConfig.bank.branch,
+  upi: siteConfig.bank.upi,
+  qrCodeUrl: "https://travelImg.b-cdn.net/urbanYatras/Screenshot%202026-11-03%20at%2015.58.35.png",
+};
+
 export default function BrandedSubpages({ currentView }: SubpageProps) {
+
+  // Bank details shown on the payment page, loaded from the public API.
+  const [bank, setBank] = useState<BankDetails>(fallbackBankDetails);
+
+  useEffect(() => {
+    if (currentView !== "payment") return;
+    let cancelled = false;
+    const loadBankDetails = async () => {
+      try {
+        const apiBase = (process.env.NEXT_PUBLIC_ENQUIRY_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.urbanyatras.in").replace(/\/+$/, "");
+        const response = await fetch(`${apiBase}/api/bank-account`);
+        if (!response.ok) return;
+        const json = await response.json();
+        const value = json?.value || json?.data?.value || json?.data || json;
+        if (cancelled || !value || typeof value !== "object") return;
+        setBank((prev) => ({
+          accountName: value.accountName || prev.accountName,
+          bankName: value.bankName || prev.bankName,
+          accountNumber: value.accountNumber || prev.accountNumber,
+          ifsc: value.ifsc || prev.ifsc,
+          branch: value.branch || prev.branch,
+          upi: value.upi || prev.upi,
+          qrCodeUrl: value.qrCodeUrl || prev.qrCodeUrl,
+        }));
+      } catch (error) {
+        console.error("Bank details load error:", error);
+      }
+    };
+    loadBankDetails();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentView]);
 
   // States for Contact form
   const [fullname, setFullname] = useState("");
@@ -206,22 +259,22 @@ export default function BrandedSubpages({ currentView }: SubpageProps) {
                   <div className="bg-slate-50 border border-gray-150 p-6 rounded-2xl space-y-4">
                     <div className="grid grid-cols-3 gap-2 border-b border-gray-200/60 pb-3 text-xs">
                       <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Beneficiary Name</span>
-                      <span className="col-span-2 font-black text-[#1b2e3c]">: {siteConfig.bank.accountName}</span>
+                      <span className="col-span-2 font-black text-[#1b2e3c]">: {bank.accountName}</span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 border-b border-gray-200/60 pb-3 text-xs">
                       <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Bank Institution</span>
-                      <span className="col-span-2 font-black text-slate-800">:SBI Bank</span>
+                      <span className="col-span-2 font-black text-slate-800">: {bank.bankName}</span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 border-b border-gray-200/60 pb-3 text-xs">
                       <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Account Number</span>
-                      <span className="col-span-2 font-mono font-black text-[#f27a21]">:{siteConfig.bank.accountNumber}</span>
+                      <span className="col-span-2 font-mono font-black text-[#f27a21]">: {bank.accountNumber}</span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 border-b border-gray-200/60 pb-3 text-xs">
                       <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">RTGS / IFSC Code</span>
-                      <span className="col-span-2 font-mono font-black text-slate-800">:{siteConfig.bank.ifsc}</span>
+                      <span className="col-span-2 font-mono font-black text-slate-800">: {bank.ifsc}</span>
                     </div>
 
                     {/* <div className="grid grid-cols-3 gap-2 border-b border-gray-200/60 pb-3 text-xs">
@@ -231,7 +284,7 @@ export default function BrandedSubpages({ currentView }: SubpageProps) {
 
                     <div className="grid grid-cols-3 gap-2 border-b border-gray-200/60 pb-3 text-xs">
                       <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Bank Branch</span>
-                      <span className="col-span-2 font-black text-slate-800">:{siteConfig.bank.branch}</span>
+                      <span className="col-span-2 font-black text-slate-800">: {bank.branch}</span>
                     </div>
                     {/* <div className="grid grid-cols-3 gap-2 border-b border-gray-200/60 pb-3 text-xs">
                       <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">GST No.</span>
@@ -240,7 +293,7 @@ export default function BrandedSubpages({ currentView }: SubpageProps) {
 
                     <div className="grid grid-cols-3 gap-2 text-xs">
                       <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">UPI</span>
-                      <span className="col-span-2 font-black text-emerald-600">: {siteConfig.bank.upi}</span>
+                      <span className="col-span-2 font-black text-emerald-600">: {bank.upi}</span>
                     </div>
                   
                   </div>
@@ -262,7 +315,7 @@ export default function BrandedSubpages({ currentView }: SubpageProps) {
                   <div className="relative z-10 text-center w-full max-w-[280px]">
                     <div className="flex items-center justify-center mx-auto mb-4 bg-white/10 p-2.5 rounded-full w-12 h-12 text-[#f27a21]">
                       {/* <QrCode className="w-6 h-6 animate-pulse" /> */}
-                      <img src="https://travelImg.b-cdn.net/urbanYatras/Screenshot%202026-11-03%20at%2015.58.35.png" alt="QR Code" className="w-6 h-6 animate-pulse" />
+                      <img src={bank.qrCodeUrl} alt="QR Code" className="w-6 h-6 animate-pulse" />
                     </div>
 
                     <h4 className="text-sm font-black uppercase tracking-widest mb-1 text-[#f27a21]">G-Pay / BHIM UPI Scan</h4>
@@ -270,7 +323,7 @@ export default function BrandedSubpages({ currentView }: SubpageProps) {
 
                     {/* Styled Mock QR Box with custom aesthetics */}
                     <div className="bg-white p-4 rounded-2xl shadow-xl border-4 border-[#f27a21] mx-auto w-48 h-48 flex flex-col items-center justify-center relative overflow-hidden">
-                      <img src="https://travelImg.b-cdn.net/urbanYatras/Screenshot%202026-11-03%20at%2015.58.35.png" alt="QR Code"/>
+                      <img src={bank.qrCodeUrl} alt="QR Code"/>
 
                       {/* <div className="grid grid-cols-6 gap-1 w-full h-full opacity-90">
                         {Array.from({ length: 36 }).map((_, i) => {
@@ -296,7 +349,7 @@ export default function BrandedSubpages({ currentView }: SubpageProps) {
                     </div>
 
                     <div className="mt-5 space-y-1 block text-center font-mono">
-                      <span className="text-[10px] text-gray-300 font-black block">UPI ID: <strong className="text-white">{siteConfig.bank.upi}</strong></span>
+                      <span className="text-[10px] text-gray-300 font-black block">UPI ID: <strong className="text-white">{bank.upi}</strong></span>
                       <span className="text-[9px] text-[#f27a21] font-bold block uppercase tracking-wider">Instant Authorization Enabled</span>
                     </div>
                   </div>
